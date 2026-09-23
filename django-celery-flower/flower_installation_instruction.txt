@@ -1,0 +1,13 @@
+1. Download the Flower repository:
+
+    Flower GitHub repository
+
+    From your project root:
+
+    git clone https://github.com/mher/flower.git flower
+
+2. Important: install Flower's dependencies
+
+    From the project root:
+
+    pip install -e ./flower
