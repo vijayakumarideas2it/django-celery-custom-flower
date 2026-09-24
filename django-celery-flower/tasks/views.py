@@ -1,7 +1,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .celery_tasks import order_task, cart_task, shipped_task
+from .celery_tasks import order_task, cart_task, shipped_task, notification_task
 
 
 class StartTaskView(APIView):
@@ -38,6 +38,20 @@ class StartShippedView(APIView):
         should_fail = request.data.get("should_fail", False)
 
         task = shipped_task.delay(should_fail)
+
+        return Response({
+            "message": "Task started",
+            "task_id": task.id,
+            "status": "PENDING",
+            "should_fail": should_fail,
+        })
+
+class StartNotificationView(APIView):
+
+    def post(self, request):
+        should_fail = request.data.get("should_fail", False)
+
+        task = notification_task.delay(should_fail)
 
         return Response({
             "message": "Task started",

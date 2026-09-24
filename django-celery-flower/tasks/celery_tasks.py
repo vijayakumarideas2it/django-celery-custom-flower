@@ -53,3 +53,20 @@ def shipped_task(self, should_fail=False):
         "message": "Shipped task completed successfully",
         "processed_after": "20 seconds",
     }
+
+@shared_task(bind=True, queue="notification-celery-queue")
+def notification_task(self, should_fail=False):
+    self.update_state(
+        state="PROGRESS",
+        meta={"message": "notification task started"},
+    )
+
+    time.sleep(20)
+
+    if should_fail:
+        raise Exception("Simulated notification task failure")
+
+    return {
+        "message": "Notification task completed successfully",
+        "processed_after": "20 seconds",
+    }

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import StartTaskView, StartCartView, StartShippedView
+from .views import StartTaskView, StartCartView, StartShippedView, StartNotificationView
 
 
 urlpatterns = [
@@ -20,5 +20,11 @@ urlpatterns = [
         "shipped-task/",
         StartShippedView.as_view(),
         name="shipped-task",
+    ),
+
+    path(
+        "notification-task/",
+        StartShippedView.as_view(),
+        name="notification-task",
     ),
 ]
