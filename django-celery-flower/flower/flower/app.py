@@ -11,8 +11,7 @@ from tornado.httpserver import HTTPServer
 from tornado.netutil import bind_sockets
 from tornado.web import url
 
-from .events import Events
-from .inspector import Inspector
+from .context import BrokerContext, build_celery_app
 from .options import default_options
 from .urls import handlers as default_handlers
 from .utils.blocking import BlockingOperationRunner
@@ -55,18 +54,41 @@ class Flower(tornado.web.Application):
         self.io_loop.set_default_executor(self.executor)
         self.blocking_runner = BlockingOperationRunner(self.executor)
 
-        self.inspector = Inspector(self.io_loop, self.capp, self.options.inspect_timeout / 1000.0)
-
-        self.events = events or Events(
-            self.capp,
-            db=self.options.db,
-            persistent=self.options.persistent,
-            state_save_interval=self.options.state_save_interval,
-            enable_events=self.options.enable_events,
-            io_loop=self.io_loop,
-            max_workers_in_memory=self.options.max_workers,
-            max_tasks_in_memory=self.options.max_tasks)
+        self.contexts = self._build_contexts(events)
+        self.default_context = next(
+            ctx for ctx in self.contexts.values() if ctx.is_default)
+        # Aliases of the default broker for code written against a single broker
+        self.inspector = self.default_context.inspector
+        self.events = self.default_context.events
         self.started = False
+
+    def _build_contexts(self, events=None):
+        "One BrokerContext per configured broker, the -A app serves the default one"
+        brokers = getattr(self.options, 'brokers', None) or {}
+        default_key = getattr(self.options, 'default_broker', None) or \
+            next(iter(brokers), 'default')
+        if brokers and default_key not in brokers:
+            raise ValueError(f"default_broker '{default_key}' is not in brokers")
+
+        contexts = {}
+        if not brokers:
+            contexts[default_key] = BrokerContext(
+                default_key, 'Default', self.capp, self.options, self.io_loop,
+                is_default=True, events=events)
+        for key, conf in brokers.items():
+            is_default = key == default_key
+            if is_default and conf.get('broker_url') not in (None, self.capp.conf.broker_url):
+                logger.warning("Broker '%s' is served by the -A app, its broker_url "
+                               "setting is ignored", key)
+            # The default broker keeps the -A app so its registered tasks stay usable
+            capp = self.capp if is_default else build_celery_app(key, conf, self.capp)
+            contexts[key] = BrokerContext(
+                key, conf.get('label', key), capp, self.options, self.io_loop,
+                is_default=is_default, events=events if is_default else None)
+        return contexts
+
+    def get_context(self, key):
+        return self.contexts.get(key) if key else None
 
     def start_http_server(self):
         if not self.options.unix_socket:
@@ -89,15 +111,16 @@ class Flower(tornado.web.Application):
         return None
 
     def start(self):
-        self.events.start()
+        for ctx in self.contexts.values():
+            ctx.start()
 
         self.started = True
-        self.update_workers()
         self.io_loop.start()
 
     def stop(self):
         if self.started:
-            self.events.stop()
+            for ctx in self.contexts.values():
+                ctx.stop()
             logger.debug("Stopping executors...")
             self.executor.shutdown(wait=False)
             logger.debug("Stopping event loop...")
@@ -126,15 +149,16 @@ class Flower(tornado.web.Application):
     def update_workers(self, workername=None):
         return self.inspector.inspect(workername)
 
-    def purge_offline_worker_metrics(self):
+    def purge_offline_worker_metrics(self, ctx=None):
         threshold = self.options.purge_offline_workers
         if threshold is None:
             return
 
-        state = self.events.state
+        ctx = ctx or self.default_context
+        state = ctx.events.state
         now = time.time()
         worker_names = set(state.counter) | set(state.workers) | \
-            set(self.inspector.workers)
+            set(ctx.inspector.workers)
         offline_workers = set()
 
         for worker_name in worker_names:

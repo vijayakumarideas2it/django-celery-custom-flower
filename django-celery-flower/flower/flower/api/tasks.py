@@ -553,7 +553,6 @@ List tasks
 :statuscode 400: invalid query parameters
 :statuscode 401: unauthorized request
         """
-        app = self.application
         limit = self.get_argument('limit', None, type=int)
         offset = self.get_argument('offset', default=0, type=int)
         worker = self.get_argument('workername', None)
@@ -578,7 +577,7 @@ List tasks
         result = []
         try:
             task_iterator = tasks.iter_tasks(
-                    app.events, limit=limit, offset=offset, sort_by=sort_by, type=type,
+                    self.ctx.events, limit=limit, offset=offset, sort_by=sort_by, type=type,
                     worker=worker, state=state,
                     received_start=received_start,
                     received_end=received_end,
@@ -633,7 +632,7 @@ List (seen) task types
 :statuscode 200: no error
 :statuscode 401: unauthorized request
         """
-        seen_task_types = self.application.events.state.task_types()
+        seen_task_types = self.ctx.events.state.task_types()
 
         response = {}
         response['task-types'] = seen_task_types
@@ -698,7 +697,7 @@ Get a task info
 :statuscode 404: unknown task
         """
 
-        task = tasks.get_task_by_id(self.application.events, taskid)
+        task = tasks.get_task_by_id(self.ctx.events, taskid)
         if not task:
             raise HTTPError(404, f"Unknown task '{taskid}'")
 

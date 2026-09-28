@@ -11,6 +11,7 @@ from functools import partial
 from celery.events import EventReceiver
 from celery.events.state import State
 from kombu.exceptions import OperationalError
+from prometheus_client import REGISTRY
 from prometheus_client import Counter as PrometheusCounter
 from prometheus_client import Gauge, Histogram
 from tornado.ioloop import PeriodicCallback
@@ -32,30 +33,36 @@ def get_prometheus_metrics():
 
 
 class PrometheusMetrics:
-    def __init__(self):
-        self.events = PrometheusCounter('flower_events_total', "Number of events", ['worker', 'type', 'task'])
+    def __init__(self, registry=REGISTRY):
+        self.events = PrometheusCounter('flower_events_total', "Number of events", ['worker', 'type', 'task'],
+                                        registry=registry)
 
         self.runtime = Histogram(
             'flower_task_runtime_seconds',
             "Task runtime",
             ['worker', 'task'],
-            buckets=options.task_runtime_metric_buckets
+            buckets=options.task_runtime_metric_buckets,
+            registry=registry
         )
         self.prefetch_time = Gauge(
             'flower_task_prefetch_time_seconds',
             "The time the task spent waiting at the celery worker to be executed.",
-            ['worker', 'task']
+            ['worker', 'task'],
+            registry=registry
         )
         self.number_of_prefetched_tasks = Gauge(
             'flower_worker_prefetched_tasks',
             'Number of tasks of given type prefetched at a worker',
-            ['worker', 'task']
+            ['worker', 'task'],
+            registry=registry
         )
-        self.worker_online = Gauge('flower_worker_online', "Worker online status", ['worker'])
+        self.worker_online = Gauge('flower_worker_online', "Worker online status", ['worker'],
+                                   registry=registry)
         self.worker_number_of_currently_executing_tasks = Gauge(
             'flower_worker_number_of_currently_executing_tasks',
             "Number of tasks currently executing at a worker",
-            ['worker']
+            ['worker'],
+            registry=registry
         )
 
     def observe_task(self, worker, event, task):
@@ -109,10 +116,10 @@ class PrometheusMetrics:
 class EventsState(State):
     # EventsState object is created and accessed only from ioloop thread
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, metrics=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.counter = collections.defaultdict(Counter)
-        self.metrics = get_prometheus_metrics()
+        self.metrics = metrics or get_prometheus_metrics()
         self.search_engine = TaskSearchEngine()
         self.search_engine.rebuild(self.tasks.items())
 
@@ -155,7 +162,7 @@ class Events(threading.Thread):
     # pylint: disable=too-many-arguments
     def __init__(self, capp, io_loop, db=None, persistent=False,
                  enable_events=True, state_save_interval=0,
-                 *, max_tasks_in_memory, **kwargs):
+                 *, max_tasks_in_memory, metrics=None, **kwargs):
         threading.Thread.__init__(self)
         self.daemon = True
 
@@ -172,6 +179,8 @@ class Events(threading.Thread):
         if self.persistent:
             self.state = self.load_state()
             if self.state:
+                # Unpickling rebuilds the state with the global metrics
+                self.state.metrics = metrics or get_prometheus_metrics()
                 # A restored state keeps the limit it was saved with
                 self.state.max_tasks_in_memory = self.state.tasks.limit = max_tasks_in_memory
                 self.state.tasks.update()
@@ -181,7 +190,8 @@ class Events(threading.Thread):
                                                          state_save_interval)
 
         if not self.state:
-            self.state = EventsState(max_tasks_in_memory=max_tasks_in_memory, **kwargs)
+            self.state = EventsState(max_tasks_in_memory=max_tasks_in_memory,
+                                     metrics=metrics, **kwargs)
 
         self.timer = PeriodicCallback(self.on_enable_events,
                                       self.events_enable_interval)

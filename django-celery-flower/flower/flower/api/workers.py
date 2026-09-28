@@ -156,7 +156,7 @@ List workers
 
         if refresh:
             try:
-                await self.application.update_workers(workername=workername)
+                await self.update_workers(workername=workername)
             except Exception as e:
                 msg = f"Failed to update workers: {e}"
                 logger.error(msg)
@@ -164,20 +164,64 @@ List workers
 
         if status:
             info = {}
-            for name, worker in self.application.events.state.workers.items():
+            for name, worker in self.ctx.events.state.workers.items():
                 info[name] = worker.alive
             self.write(info)
             return
 
-        if self.application.workers and not refresh and\
-                workername in self.application.workers:
-            self.write({workername: self.application.workers[workername]})
+        if self.ctx.workers and not refresh and\
+                workername in self.ctx.workers:
+            self.write({workername: self.ctx.workers[workername]})
             return
 
         if workername and not self.is_worker(workername):
             raise web.HTTPError(404, f"Unknown worker '{workername}'")
 
         if workername:
-            self.write({workername: self.application.workers[workername]})
+            self.write({workername: self.ctx.workers[workername]})
         else:
-            self.write(self.application.workers)
+            self.write(self.ctx.workers)
+
+
+class ListBrokers(ControlHandler):
+    @web.authenticated
+    def get(self):
+        """
+List brokers selectable in the UI
+
+**Example request**:
+
+.. sourcecode:: http
+
+  GET /api/brokers HTTP/1.1
+  Host: localhost:5555
+
+**Example response**:
+
+.. sourcecode:: http
+
+  HTTP/1.1 200 OK
+  Content-Type: application/json; charset=UTF-8
+
+  {
+      "current": "service1",
+      "default": "service1",
+      "brokers": [
+          {"key": "service1", "label": "Service 1 (DB 0)"},
+          {"key": "service2", "label": "Service 2 (DB 2)"}
+      ]
+  }
+
+:query broker: broker key reported as current
+:reqheader Authorization: optional OAuth token to authenticate
+:statuscode 200: no error
+:statuscode 401: unauthorized request
+:statuscode 404: unknown broker
+        """
+        # Broker URLs are never exposed, clients only see keys and labels
+        self.write({
+            "current": self.ctx.key,
+            "default": self.application.default_context.key,
+            "brokers": [{"key": ctx.key, "label": ctx.label}
+                        for ctx in self.application.contexts.values()],
+        })

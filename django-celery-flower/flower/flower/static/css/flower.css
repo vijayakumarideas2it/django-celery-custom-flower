@@ -110,6 +110,24 @@ body.app-body {
   margin-left: auto;
 }
 
+.broker-select-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 0.5rem;
+}
+
+.broker-select-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.broker-select {
+  width: auto;
+  min-width: 11rem;
+}
+
 .app-nav .app-icon-link {
   display: inline-grid;
   width: 2.5rem;

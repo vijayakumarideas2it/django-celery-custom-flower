@@ -268,6 +268,24 @@ http://127.0.0.1:5555
 
 Open the URL in your browser.
 
+## Monitoring several Redis databases
+
+Start Flower from the project root so it loads [flowerconfig.py](flowerconfig.py). It lists one broker per service:
+
+```text
+service1 → redis://localhost:6379/0   (this project, the -A config app)
+service2 → redis://localhost:6379/2
+service3 → redis://localhost:6379/3
+```
+
+Pick the database from the **Redis DB** dropdown in the navbar. Flower listens to all databases at the same time, so each database keeps its own task history, and switching is instant. The selection is stored in the `flower_broker` cookie.
+
+Override URLs with `SERVICE<N>_BROKER_URL` / `SERVICE<N>_RESULT_BACKEND` environment variables.
+
+API clients select a database with `?broker=service2` or the `X-Flower-Broker: service2` header. `GET /api/brokers` lists the configured keys. Prometheus metrics of another database are served at `/metrics?broker=service2`, and plain `/metrics` is unchanged.
+
+Workers of the other services must run with events enabled (`-E`). Flower also enables them periodically. Tasks of the other services cannot be started with `/api/task/apply`, because their code is not importable here. Use `/api/task/send-task/<name>?broker=service2` instead.
+
 ---
 
 # 9. Recommended Startup Order

@@ -29,6 +29,17 @@
       </ul>
 
       <ul class="app-nav app-nav-secondary navbar-nav ms-lg-auto">
+        {% if len(handler.application.contexts) > 1 %}
+        <li class="nav-item broker-select-item">
+          <label class="broker-select-label" for="broker-select">Redis DB</label>
+          <select class="form-select form-select-sm broker-select" id="broker-select">
+            {% for broker_context in handler.application.contexts.values() %}
+            <option value="{{ broker_context.key }}"
+              {% if broker_context.key == handler.display_context.key %}selected{% end %}>{{ broker_context.label }}</option>
+            {% end %}
+          </select>
+        </li>
+        {% end %}
         <li class="nav-item dropdown" data-flower-tooltip data-bs-trigger="hover" data-bs-placement="bottom" title="Theme">
           <svg class="d-none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <symbol id="theme-icon-system" viewBox="0 0 16 16">

@@ -18,5 +18,5 @@ class BrokerView(BaseHandler):
             logger.error("Unable to get queues: '%s'", e)
 
         self.render("broker.html",
-                    broker_url=self.application.broker_uri,
+                    broker_url=self.ctx.broker_uri,
                     queues=queues)

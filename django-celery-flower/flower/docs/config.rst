@@ -173,6 +173,38 @@ For more information refer to the `RabbitMQ Management Plugin`_ documentation.
 
 .. _`RabbitMQ Management Plugin`: https://www.rabbitmq.com/docs/management
 
+.. _brokers:
+
+brokers
+~~~~~~~
+
+Default: None
+
+Brokers that can be monitored from one Flower instance. The navbar shows a
+selector and every page, API call and ``/metrics`` request targets the selected
+broker. Each broker has its own event listener, task history and worker cache,
+so events of different brokers never mix.
+
+Only settable from the configuration file. Keys identify a broker in the
+``broker`` query argument, the ``X-Flower-Broker`` header and the
+``flower_broker`` cookie. The broker of the ``-A`` app should be listed as the
+:ref:`default_broker` so its registered tasks stay available. Example ``flowerconfig.py``::
+
+    import os
+
+    brokers = {
+        "service1": {"label": "Service 1 (DB 0)",
+                     "broker_url": os.environ["SERVICE1_BROKER_URL"],
+                     "result_backend": os.environ.get("SERVICE1_RESULT_BACKEND")},
+        "service2": {"label": "Service 2 (DB 2)",
+                     "broker_url": os.environ["SERVICE2_BROKER_URL"],
+                     "result_backend": os.environ.get("SERVICE2_RESULT_BACKEND")},
+    }
+    default_broker = "service1"
+
+Optional per broker keys: ``timezone``, ``accept_content`` and
+``broker_transport_options``, all defaulting to the ``-A`` app's settings.
+
 .. _ca_certs:
 
 ca_certs
@@ -242,6 +274,16 @@ Default: False
 Enables debug mode.
 
 .. Note:: When debug mode is enabled, Flower may print sensitive information.
+
+.. _default_broker:
+
+default_broker
+~~~~~~~~~~~~~~
+
+Default: the first key of :ref:`brokers`
+
+Key of the broker shown when a request names none. It is served by the ``-A``
+app, keeps the global ``/metrics`` registry and the :ref:`db` file.
 
 .. _enable_events:
 

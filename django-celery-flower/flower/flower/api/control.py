@@ -9,7 +9,14 @@ logger = logging.getLogger(__name__)
 
 class ControlHandler(BaseApiHandler):
     def is_worker(self, workername):
-        return workername and workername in self.application.workers
+        return workername and workername in self.ctx.workers
+
+    def is_task(self, taskname):
+        "Task known to this broker, other services' tasks are only registered at their workers"
+        if taskname in self.capp.tasks:
+            return True
+        return any(taskname in info.get('registered', ())
+                   for info in self.ctx.workers.values())
 
     def error_reason(self, workername, response):
         "extracts error message from response"
@@ -495,7 +502,7 @@ Change soft and hard time limits for a task
         hard = self.get_argument('hard', default=None, type=float)
         soft = self.get_argument('soft', default=None, type=float)
 
-        if taskname not in self.capp.tasks:
+        if not self.is_task(taskname):
             raise web.HTTPError(404, f"Unknown task '{taskname}'")
         if workername is not None and not self.is_worker(workername):
             raise web.HTTPError(404, f"Unknown worker '{workername}'")
@@ -559,7 +566,7 @@ Change rate limit for a task
         workername = self.get_argument('workername', required=True)
         ratelimit = self.get_argument('ratelimit', required=True)
 
-        if taskname not in self.capp.tasks:
+        if not self.is_task(taskname):
             raise web.HTTPError(404, f"Unknown task '{taskname}'")
         if workername is not None and not self.is_worker(workername):
             raise web.HTTPError(404, f"Unknown worker '{workername}'")

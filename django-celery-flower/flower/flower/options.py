@@ -69,5 +69,9 @@ define("task_runtime_metric_buckets", type=float, default=list(Histogram.DEFAULT
        multiple=True, help="histogram latency bucket value")
 define("read_only", type=bool, default=False,
        help="enable read only mode, disabling all operations")
+define("brokers", type=dict, default=None,
+       help="brokers selectable in the UI, {key: {label, broker_url, result_backend}} (config file only)")
+define("default_broker", type=str, default=None,
+       help="key of the broker shown when none is selected")
 
 default_options = options

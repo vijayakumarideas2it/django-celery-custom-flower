@@ -51,6 +51,9 @@ def flower(ctx, tornado_argv):
     port = flower_app.start_http_server()
     if not ctx.obj.quiet:
         print_banner(app, 'ssl_options' in settings, port)
+        if len(flower_app.contexts) > 1:
+            logger.info('Brokers: %s', ', '.join(
+                f'{c.key} ({c.broker_uri})' for c in flower_app.contexts.values()))
 
     try:
         flower_app.start()

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class TaskView(BaseHandler):
     @web.authenticated
     def get(self, task_id):
-        task = get_task_by_id(self.application.events, task_id)
+        task = get_task_by_id(self.ctx.events, task_id)
 
         if task is None:
             raise web.HTTPError(404, f"Unknown task '{task_id}'")
@@ -29,7 +29,7 @@ class TasksDataTable(BaseHandler):
     @web.authenticated
     # pylint: disable=too-many-locals
     def get(self):
-        app = self.application
+        events = self.ctx.events
         draw = self.get_argument('draw', type=int, required=True)
         start = self.get_argument('start', type=int, required=True)
         length = self.get_argument('length', type=int, required=True)
@@ -41,7 +41,7 @@ class TasksDataTable(BaseHandler):
 
         try:
             page = search_tasks(
-                app.events,
+                events,
                 search=search,
                 sort_by=sort_by,
                 descending=sort_order,
@@ -51,13 +51,13 @@ class TasksDataTable(BaseHandler):
             self.write({
                 "draw": draw,
                 "data": [],
-                "recordsTotal": len(app.events.state.tasks),
+                "recordsTotal": len(events.state.tasks),
                 "recordsFiltered": 0,
                 "searchError": str(exc)})
             return
 
         filtered_tasks = []
-        task_map = getattr(app.events.state.tasks, 'data', app.events.state.tasks)
+        task_map = getattr(events.state.tasks, 'data', events.state.tasks)
 
         for task_id in page.task_ids:
             task = task_map.get(task_id)
@@ -121,7 +121,7 @@ class TasksView(BaseHandler):
     @web.authenticated
     def get(self):
         app = self.application
-        capp = self.application.capp
+        capp = self.capp
 
         time = 'natural-time' if app.options.natural_time else 'time'
         if capp.conf.timezone:

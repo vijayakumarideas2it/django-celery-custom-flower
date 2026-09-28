@@ -83,13 +83,38 @@
         return match ? decodeURIComponent(match.pop()) : '';
     }
 
+    function broker_key() {
+        return $('#broker_key').val() || '';
+    }
+
     // Send the XSRF token on state-changing requests for the server's CSRF check
     $.ajaxSetup({
         beforeSend: function (xhr, settings) {
             if (!/^(GET|HEAD|OPTIONS)$/i.test(settings.type)) {
                 xhr.setRequestHeader('X-XSRFToken', getCookie('_xsrf'));
             }
+            // Keep every call on the page's broker, even after another tab switched the cookie
+            if (broker_key()) {
+                xhr.setRequestHeader('X-Flower-Broker', broker_key());
+            }
         }
+    });
+
+    // Remember the selected Redis DB and reload the current list page on it
+    $('#broker-select').on('change', function () {
+        var prefix = url_prefix();
+        document.cookie = 'flower_broker=' + encodeURIComponent(this.value) +
+            '; path=' + (prefix || '/') + '; max-age=31536000; SameSite=Lax';
+
+        // Worker and task detail pages belong to the previous DB
+        var path = window.location.pathname.slice(prefix.length);
+        if (path.startsWith('/worker/')) {
+            path = '/workers';
+        } else if (path.startsWith('/task/')) {
+            path = '/tasks';
+        }
+        // Drop ?broker= so the cookie decides, it would otherwise pin the old DB
+        window.location.href = prefix + path;
     });
 
     //https://github.com/DataTables/DataTables/blob/1.10.11/media/js/jquery.dataTables.js#L14882

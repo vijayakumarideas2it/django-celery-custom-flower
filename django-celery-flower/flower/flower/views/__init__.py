@@ -16,6 +16,11 @@ from ..utils.broker import Broker
 
 logger = logging.getLogger(__name__)
 
+# Where a request names the broker it targets, in order of precedence
+BROKER_ARG = 'broker'
+BROKER_HEADER = 'X-Flower-Broker'
+BROKER_COOKIE = 'flower_broker'
+
 
 class BaseHandler(tornado.web.RequestHandler):
     @property
@@ -177,9 +182,41 @@ class BaseHandler(tornado.web.RequestHandler):
         return arg
 
     @property
+    def ctx(self):
+        "BrokerContext this request targets: ?broker=, X-Flower-Broker header, cookie, then default"
+        if not hasattr(self, '_broker_context'):
+            app = self.application
+            explicit = self.get_query_argument(BROKER_ARG, None) or \
+                self.request.headers.get(BROKER_HEADER)
+            if explicit:
+                ctx = app.get_context(explicit)
+                if ctx is None:
+                    raise tornado.web.HTTPError(404, f"Unknown broker '{explicit}'")
+            else:
+                # A cookie naming a broker that is no longer configured falls back silently
+                ctx = app.get_context(self.get_cookie(BROKER_COOKIE)) or app.default_context
+            self._broker_context = ctx
+        return self._broker_context
+
+    @property
+    def display_context(self):
+        "Broker shown in templates, error pages for an unknown broker fall back to the default"
+        try:
+            return self.ctx
+        except tornado.web.HTTPError:
+            return self.application.default_context
+
+    @property
     def capp(self):
-        "return Celery application object"
-        return self.application.capp
+        "return Celery application object of the selected broker"
+        return self.ctx.capp
+
+    def update_workers(self, workername=None):
+        "Inspect workers of the selected broker"
+        # The default broker goes through the app so existing overrides keep working
+        if self.ctx.is_default:
+            return self.application.update_workers(workername=workername)
+        return self.ctx.update_workers(workername=workername)
 
     def format_task(self, task):
         custom_format_task = self.application.options.format_task
@@ -191,21 +228,21 @@ class BaseHandler(tornado.web.RequestHandler):
         return task
 
     def get_broker(self):
-        app = self.application
+        ctx = self.ctx
         http_api = None
-        if app.transport == 'amqp' and app.options.broker_api:
-            http_api = app.options.broker_api
+        if ctx.transport == 'amqp' and self.application.options.broker_api:
+            http_api = self.application.options.broker_api
         try:
-            return Broker(app.broker_uri_with_password, http_api=http_api,
+            return Broker(ctx.broker_uri_with_password, http_api=http_api,
                           broker_options=self.capp.conf.broker_transport_options,
                           broker_use_ssl=self.capp.conf.broker_use_ssl)
         except NotImplementedError as exc:
             raise tornado.web.HTTPError(
-                404, f"'{app.transport}' broker is not supported") from exc
+                404, f"'{ctx.transport}' broker is not supported") from exc
 
     def get_active_queue_names(self):
         queues = set()
-        for info in self.application.workers.values():
+        for info in self.ctx.workers.values():
             for queue in info.get('active_queues', []):
                 queues.add(queue['name'])
 

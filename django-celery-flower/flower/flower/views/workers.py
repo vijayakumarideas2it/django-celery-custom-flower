@@ -15,16 +15,16 @@ class WorkerView(BaseHandler):
     @web.authenticated
     async def get(self, name):
         try:
-            update = self.application.update_workers(workername=name)
+            update = self.update_workers(workername=name)
             # wait for inspection only when the cache lacks something this page shows
             # cached workers render immediately and refresh in the background
-            cached = self.application.workers.get(name, {})
-            if any(method not in cached for method in self.application.inspector.inspect_methods):
+            cached = self.ctx.workers.get(name, {})
+            if any(method not in cached for method in self.ctx.inspector.inspect_methods):
                 await update
         except Exception as e:
             logger.error(e)
 
-        worker = self.application.workers.get(name)
+        worker = self.ctx.workers.get(name)
 
         if worker is None:
             raise web.HTTPError(404, f"Unknown worker '{name}'")
@@ -51,11 +51,11 @@ class WorkersView(BaseHandler):
         refresh = self.get_argument('refresh', default=False, type=bool)
         json = self.get_argument('json', default=False, type=bool)
 
-        events = self.application.events.state
+        events = self.ctx.events.state
 
         if refresh:
             try:
-                self.application.update_workers()
+                self.update_workers()
             except Exception:
                 logger.exception('Failed to update workers')
 
@@ -90,7 +90,7 @@ class WorkersView(BaseHandler):
         else:
             self.render("workers.html",
                         workers=workers,
-                        broker=self.application.broker_uri,
+                        broker=self.ctx.broker_uri,
                         autorefresh=1 if self.application.options.auto_refresh else 0)
 
     @classmethod
