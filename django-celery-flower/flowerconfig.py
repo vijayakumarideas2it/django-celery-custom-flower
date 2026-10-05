@@ -9,37 +9,44 @@ credentials here.
 """
 
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 brokers = {
     # # This project, served by the -A config app so its registered tasks stay usable
-    # "service1": {
-    #     "label": "Service 1 (DB 0)",
-    #     "broker_url": os.environ.get("SERVICE1_BROKER_URL", "redis://localhost:6379/0"),
-    #     "result_backend": os.environ.get("SERVICE1_RESULT_BACKEND", "redis://localhost:6379/0"),
-    # },
-    # "service2": {
-    #     "label": "Service 2 (DB 2)",
-    #     "broker_url": os.environ.get("SERVICE2_BROKER_URL", "redis://localhost:6379/2"),
-    #     # Needed only to read task results from Flower, set to the service's CELERY_RESULT_BACKEND
-    #     "result_backend": os.environ.get("SERVICE2_RESULT_BACKEND"),
-    # },
-    # "service3": {
-    #     "label": "Service 3 (DB 3)",
-    #     "broker_url": os.environ.get("SERVICE3_BROKER_URL", "redis://localhost:6379/3"),
-    #     "result_backend": os.environ.get("SERVICE3_RESULT_BACKEND"),
-    # },
-
-    # This project, served by the -A config app so its registered tasks stay usable
     "service1": {
         "label": "Service 1 (DB 0)",
-        "broker_url": "redis://localhost:6379/0",
-        "result_backend": "redis://localhost:6379/0",
+        "broker_url": os.environ.get("CELERY_BROKER_URL_SERVICE_1", "redis://localhost:6379/0"),
+        "result_backend": os.environ.get("CELERY_RESULT_BACKEND_SERVICE_1", "redis://localhost:6379/0"),
     },
     "service2": {
         "label": "Service 2 (DB 2)",
-        "broker_url": "redis://localhost:6379/2",
-        "result_backend": "redis://localhost:6379/2",
+        "broker_url": os.environ.get("CELERY_BROKER_URL_SERVICE_2", "redis://localhost:6379/0"),
+        "result_backend": os.environ.get("CELERY_RESULT_BACKEND_SERVICE_2", "redis://localhost:6379/0"),
     },
+    "service3": {
+        "label": "Service 3 (DB 3)",
+         "broker_url": os.environ.get("CELERY_BROKER_URL_SERVICE_3", "redis://localhost:6379/0"),
+        "result_backend": os.environ.get("CELERY_RESULT_BACKEND_SERVICE_3", "redis://localhost:6379/0"),
+    },
+
+    # This project, served by the -A config app so its registered tasks stay usable
+    # "service1": {
+    #     "label": "Service 1 (DB 0)",
+    #     "broker_url": "redis://localhost:6379/0",
+    #     "result_backend": "redis://localhost:6379/0",
+    # },
+    # "service2": {
+    #     "label": "Service 2 (DB 2)",
+    #     "broker_url": "redis://localhost:6379/2",
+    #     "result_backend": "redis://localhost:6379/2",
+    # },
+    # "service3": {
+    #     "label": "Service 3 (DB 3)",
+    #     "broker_url": "redis://localhost:6379/3",
+    #     "result_backend": "redis://localhost:6379/3",
+    # },
 }
 
 default_broker = "service1"

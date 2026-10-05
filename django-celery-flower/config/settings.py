@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -128,9 +129,16 @@ MAILERS = {
     },
 }
 
-CELERY_BROKER_URL = "redis://localhost:6379/0"
+CELERY_BROKER_URL = os.getenv(
+    "CELERY_BROKER_URL_SERVICE_1",
+    "redis://localhost:6379/0",
+)
 
-CELERY_RESULT_BACKEND = "redis://localhost:6379/0"
+CELERY_RESULT_BACKEND = os.getenv(
+    "CELERY_RESULT_BACKEND_SERVICE_1",
+    "redis://localhost:6379/0",
+)
+
 
 CELERY_TASK_TRACK_STARTED = True
 
