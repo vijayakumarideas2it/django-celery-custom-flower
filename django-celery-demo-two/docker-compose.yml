@@ -1,0 +1,33 @@
+services:
+
+  django:
+    build: .
+    container_name: django_app_two
+    command: python manage.py runserver 0.0.0.0:6000
+    volumes:
+      - .:/app
+    ports:
+      - "6000:6000"
+    networks:
+      - app_network
+
+  celery:
+    build: .
+    container_name: celery_worker_two
+    command: >
+      celery -A config worker
+      --loglevel=info
+      --pool=prefork
+      --concurrency=2
+      -E 
+      --hostname=demo-two-worker@%h
+      -Q demo-two-task
+    volumes:
+      - .:/app
+    networks:
+      - app_network
+
+networks:
+  app_network:
+    external: true
+

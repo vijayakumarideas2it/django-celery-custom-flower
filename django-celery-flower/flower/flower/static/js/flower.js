@@ -476,6 +476,28 @@
         }
     });
 
+    $('#task-retry').on('click', function (event) {
+        event.preventDefault();
+        console.log('Trying retry');
+
+        $.ajax({
+            url: 'http://localhost:8000/api/order-task/', // Replace with your actual API URL
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                should_fail: true
+            }),
+            success: function (response) {
+                console.log('Retry successful:', response);
+                location.reload();
+            },
+            error: function (xhr) {
+                console.error('Retry failed:', xhr.status, xhr.responseText);
+                alert('Failed to retry task.');
+            }
+        });
+    });
+
     $('#task-revoke').on('click', function (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -933,7 +955,7 @@
     });
 
     function loadTaskQueues() {
-        $.getJSON('/api/workers', function (workers) {
+        $.getJSON('/api/workers?refresh=true', function (workers) {
             var queues = {};
 
             // Loop through all workers
